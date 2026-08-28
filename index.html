@@ -1,0 +1,502 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>C:\Users\Target\Heart.exe</title>
+  <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet" />
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --green:   #33FF33;
+      --pink:    #FF66CC;
+      --dim:     #1a8c1a;
+      --bg:      #0a0a0a;
+      --glow-g:  0 0 6px #33FF33, 0 0 12px #33FF33, 0 0 20px #33FF3366;
+      --glow-p:  0 0 6px #FF66CC, 0 0 12px #FF66CC, 0 0 20px #FF66CC66;
+    }
+
+    html, body {
+      height: 100%;
+      background: var(--bg);
+      font-family: 'Press Start 2P', 'Courier New', monospace;
+      color: var(--green);
+      overflow: hidden;
+    }
+
+    /* CRT scanlines overlay */
+    body::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background: repeating-linear-gradient(
+        0deg,
+        transparent,
+        transparent 2px,
+        rgba(0,0,0,.18) 2px,
+        rgba(0,0,0,.18) 4px
+      );
+      pointer-events: none;
+      z-index: 9999;
+    }
+
+    @keyframes flicker {
+      0%,100% { opacity: 1; }
+      92%      { opacity: 1; }
+      93%      { opacity: .85; }
+      94%      { opacity: 1; }
+      96%      { opacity: .9; }
+      97%      { opacity: 1; }
+    }
+
+    @keyframes blink {
+      0%,100% { opacity: 1; }
+      50%      { opacity: 0; }
+    }
+
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(8px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+
+    @keyframes pulse-border {
+      0%,100% { box-shadow: 0 0 8px var(--green), 0 0 20px #33FF3344; }
+      50%      { box-shadow: 0 0 14px var(--green), 0 0 32px #33FF3366; }
+    }
+
+    @keyframes btn-glow {
+      0%,100% { box-shadow: 0 0 8px var(--pink), 0 0 20px #FF66CC44; }
+      50%      { box-shadow: 0 0 16px var(--pink), 0 0 36px #FF66CC77; }
+    }
+
+    .terminal-wrapper {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 100vh;
+      padding: 16px;
+      animation: flicker 8s infinite;
+    }
+
+    .terminal {
+      width: 100%;
+      max-width: 780px;
+      border: 2px solid var(--green);
+      border-radius: 4px;
+      animation: pulse-border 3s ease-in-out infinite;
+      display: flex;
+      flex-direction: column;
+      max-height: 92vh;
+    }
+
+    .title-bar {
+      background: var(--green);
+      color: #000;
+      padding: 6px 12px;
+      font-size: .55rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-shrink: 0;
+      letter-spacing: .05em;
+    }
+
+    .title-bar .dots span {
+      display: inline-block;
+      width: 10px; height: 10px;
+      border-radius: 50%;
+      background: #000;
+      margin-right: 5px;
+      opacity: .5;
+    }
+
+    .terminal-body {
+      padding: 20px;
+      overflow-y: auto;
+      flex: 1;
+      scrollbar-width: thin;
+      scrollbar-color: var(--dim) transparent;
+    }
+
+    .terminal-body::-webkit-scrollbar { width: 6px; }
+    .terminal-body::-webkit-scrollbar-thumb {
+      background: var(--dim);
+      border-radius: 3px;
+    }
+
+    /* PAGE 1 - Splash */
+    #page-splash {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      gap: 32px;
+      padding: 32px 0;
+      min-height: 420px;
+    }
+
+    .splash-logo {
+      font-size: clamp(.5rem, 1.8vw, .8rem);
+      color: var(--pink);
+      text-shadow: var(--glow-p);
+      line-height: 2;
+      letter-spacing: .1em;
+    }
+
+    .splash-sub {
+      font-size: clamp(.4rem, 1.4vw, .6rem);
+      color: var(--green);
+      text-shadow: var(--glow-g);
+      line-height: 2.4;
+    }
+
+    #btn-start {
+      background: transparent;
+      border: 2px solid var(--pink);
+      color: var(--pink);
+      font-family: inherit;
+      font-size: clamp(.45rem, 1.6vw, .65rem);
+      padding: 14px 28px;
+      cursor: pointer;
+      letter-spacing: .15em;
+      text-shadow: var(--glow-p);
+      animation: btn-glow 2s ease-in-out infinite;
+      transition: background .2s, color .2s;
+    }
+
+    #btn-start:hover, #btn-start:focus {
+      background: var(--pink);
+      color: #000;
+      text-shadow: none;
+      outline: none;
+    }
+
+    .blink-cursor {
+      display: inline-block;
+      animation: blink 1s step-end infinite;
+    }
+
+    /* PAGE 2 - Typewriter */
+    #page-terminal { display: none; }
+
+    .term-line {
+      font-size: clamp(.42rem, 1.4vw, .6rem);
+      line-height: 2.2;
+      color: var(--green);
+      text-shadow: var(--glow-g);
+      white-space: pre-wrap;
+      word-break: break-word;
+      animation: fadeIn .3s ease;
+    }
+
+    .term-line.pink {
+      color: var(--pink);
+      text-shadow: var(--glow-p);
+    }
+
+    .term-line.dim {
+      color: var(--dim);
+      text-shadow: none;
+    }
+
+    .cursor-inline {
+      display: inline-block;
+      background: var(--green);
+      width: .55em;
+      height: 1em;
+      vertical-align: text-bottom;
+      animation: blink .8s step-end infinite;
+    }
+
+    /* PAGE 3 - Choices */
+    #page-choice {
+      display: none;
+      margin-top: 24px;
+      animation: fadeIn .5s ease;
+    }
+
+    .choice-prompt {
+      font-size: clamp(.38rem, 1.2vw, .52rem);
+      color: var(--dim);
+      margin-bottom: 20px;
+    }
+
+    .choice-btns {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 16px;
+    }
+
+    .choice-btn {
+      background: transparent;
+      border: 2px solid var(--green);
+      color: var(--green);
+      font-family: inherit;
+      font-size: clamp(.42rem, 1.4vw, .58rem);
+      padding: 12px 20px;
+      cursor: pointer;
+      letter-spacing: .1em;
+      text-shadow: var(--glow-g);
+      transition: background .2s, color .2s, transform .1s;
+      animation: pulse-border 2.5s ease-in-out infinite;
+    }
+
+    .choice-btn:hover, .choice-btn:focus {
+      background: var(--green);
+      color: #000;
+      text-shadow: none;
+      transform: scale(1.04);
+      outline: none;
+    }
+
+    /* PAGE 4 - Ending */
+    #page-ending {
+      display: none;
+      margin-top: 20px;
+      animation: fadeIn .6s ease;
+    }
+
+    .ending-text {
+      font-size: clamp(.42rem, 1.4vw, .62rem);
+      color: var(--pink);
+      text-shadow: var(--glow-p);
+      line-height: 2.6;
+    }
+
+    .heart-pulse {
+      display: inline-block;
+      animation: blink .7s ease-in-out infinite;
+    }
+
+    @media (max-width: 480px) {
+      .terminal-body { padding: 14px; }
+      .title-bar { font-size: .42rem; }
+    }
+  </style>
+</head>
+<body>
+
+<!-- AUDIO -->
+<audio id="bg-audio" src="audio.mp3" loop preload="auto"></audio>
+
+<!-- TERMINAL WINDOW -->
+<div class="terminal-wrapper">
+  <div class="terminal">
+
+    <div class="title-bar">
+      <div class="dots"><span></span><span></span><span></span></div>
+      <span>C:\Users\Target\Heart.exe</span>
+      <span>[v2.0]</span>
+    </div>
+
+    <div class="terminal-body" id="terminal-body">
+
+      <!-- PAGE 1: Splash -->
+      <div id="page-splash">
+        <div class="splash-logo">
+&nbsp;██╗  ██╗███████╗ █████╗ ██████╗ ████████╗<br/>
+&nbsp;██║  ██║██╔════╝██╔══██╗██╔══██╗╚══██╔══╝<br/>
+&nbsp;███████║█████╗  ███████║██████╔╝   ██║<br/>
+&nbsp;██╔══██║██╔══╝  ██╔══██║██╔══██╗   ██║<br/>
+&nbsp;██║  ██║███████╗██║  ██║██║  ██║   ██║<br/>
+&nbsp;╚═╝  ╚═╝╚══════╝╚═╝  ╚═╝╚═╝  ╚═╝   ╚═╝<br/>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;.EXE
+        </div>
+        <div class="splash-sub">
+          &gt; SYSTEM READY...<br/>
+          &gt; INITIALIZING heart_v2.exe<br/>
+          &gt; STATUS: <span style="color:var(--pink);text-shadow:var(--glow-p)">WAITING FOR INPUT</span>
+        </div>
+        <button id="btn-start">[ AKTIFKAN JANTUNG ]</button>
+        <div class="splash-sub" style="font-size:.38rem;opacity:.7;">
+          * tekan tombol untuk memulai &nbsp;<span class="blink-cursor">█</span>
+        </div>
+      </div>
+
+      <!-- PAGE 2: Typewriter -->
+      <div id="page-terminal"></div>
+
+      <!-- PAGE 3: Choices -->
+      <div id="page-choice">
+        <div class="choice-prompt">&gt; Pilih satu jawaban:</div>
+        <div class="choice-btns">
+          <button class="choice-btn" id="btn-yes1">[ MAU ]</button>
+          <button class="choice-btn" id="btn-no">[ GAK ]</button>
+        </div>
+      </div>
+
+      <!-- PAGE 4: Ending -->
+      <div id="page-ending"></div>
+
+    </div><!-- /terminal-body -->
+  </div><!-- /terminal -->
+</div>
+
+<script>
+  const TARGET_NAME     = 'Sayang';   // ← Ganti nama target di sini
+  const TYPEWRITER_SPEED = 65;        // ms per karakter
+
+  const audio = document.getElementById('bg-audio');
+  let audioStarted = false;
+
+  function tryPlayAudio() {
+    if (audioStarted) return;
+    audioStarted = true;
+    audio.volume = 0.55;
+    audio.play().catch(() => {});
+  }
+
+  // Script teks terminal
+  const SCRIPT = [
+    { text: 'C:\\> Loading heart.exe...',                                    cls: 'dim',  pause: 400  },
+    { text: 'C:\\> [====================] 100%',                             cls: '',     pause: 500  },
+    { text: 'C:\\> ACCESS_GRANTED',                                          cls: 'pink', pause: 700  },
+    { text: 'C:\\>',                                                         cls: 'dim',  pause: 200  },
+    { text: `C:\\> Hai ${TARGET_NAME},`,                                     cls: 'pink', pause: 600  },
+    { text: 'C:\\>',                                                         cls: 'dim',  pause: 100  },
+    { text: 'C:\\> before i start, i just wanted to say...',                 cls: '',     pause: 500  },
+    { text: 'C:\\> aku mau minta maap soal kemaren yaa hehe',                cls: '',     pause: 500  },
+    { text: 'C:\\> aku rasa aku masi mementingkan egoku dan emosional aku',  cls: '',     pause: 500  },
+    { text: 'C:\\> :)',                                                      cls: '',     pause: 100  },
+    { text: 'C:\\> Kamu tau nggaksi?? Setiap kali kalo kita ngobrol...',     cls: '',     pause: 800  },
+    { text: 'C:\\> Rasanya tuh...',                                          cls: '',     pause: 1800 },
+    { text: 'C:\\>',                                                         cls: 'dim',  pause: 100  },
+    { text: 'C:\\> Kayak ada odading mang oleh rasa seperti menjadi ironmen.',cls: 'pink',pause: 500  },
+    { text: 'C:\\> wkwkwk becanda sayang.',                                  cls: 'pink', pause: 500  },
+    { text: 'C:\\> Senyummu itu nggak ada obatnya, serius.',                 cls: 'pink', pause: 500  },
+    { text: 'C:\\> Aku nggak minta banyak...',                               cls: '',     pause: 500  },
+    { text: 'C:\\> Cuma minta kamu buat lebih terbuka lagi sama aku.',       cls: 'pink', pause: 500  },
+    { text: 'C:\\> yaaa, aku tau sih aku memang masih banyak kurangnya,',    cls: 'pink', pause: 400  },
+    { text: 'C:\\> tpi Karna kamu cantik, karna kamu nerima aku,',           cls: 'pink', pause: 400  },
+    { text: 'C:\\> karna kamu hadir di hidup aku yang absurd ini.',          cls: 'pink', pause: 500  },
+    { text: 'C:\\> Aku bakal terus belajar to treat you better ',            cls: 'pink', pause: 500  },
+    { text: 'C:\\> Aku nggak butuh Google Maps...',                          cls: 'pink', pause: 400  },
+    { text: `C:\\> karena kamu udah jadi arahku, ${TARGET_NAME}.`,           cls: 'pink', pause: 900  },
+    { text: 'C:\\> ANJAY MIKIR KERAS AKU NI GOMBALNYA',                      cls: 'dim',  pause: 100  },
+    { text: 'C:\\>',                                                         cls: 'dim',  pause: 200  },
+    { text: 'C:\\> Trus, aku mau nanya satu hal penting kaliii...',          cls: '',     pause: 1400 },
+    { text: 'C:\\>',                                                         cls: 'dim',  pause: 2000 },
+    { text: 'C:\\> Nungguin ya?',                                            cls: 'dim',  pause: 400  },
+    { text: 'C:\\> wkwkw yaudah.',                                           cls: 'dim',  pause: 400  },
+    { text: 'C:\\> Intinya... mau kan nemenin dan jalanin hari bareng aku terus??', cls: 'pink', pause: 700  },
+  ];
+
+  const splash  = document.getElementById('page-splash');
+  const termDiv = document.getElementById('page-terminal');
+  const choice  = document.getElementById('page-choice');
+  const ending  = document.getElementById('page-ending');
+  const body    = document.getElementById('terminal-body');
+
+  document.getElementById('btn-start').addEventListener('click', startTerminal);
+  document.addEventListener('keydown', () => { if (!audioStarted) tryPlayAudio(); }, { once: true });
+
+  function startTerminal() {
+    tryPlayAudio();
+    splash.style.transition = 'opacity .5s';
+    splash.style.opacity = '0';
+    setTimeout(() => {
+      splash.style.display = 'none';
+      termDiv.style.display = 'block';
+      runTypewriter();
+    }, 500);
+  }
+
+  let cursorEl = null;
+
+  function runTypewriter() {
+    let lineIdx = 0;
+
+    function nextLine() {
+      if (lineIdx >= SCRIPT.length) {
+        removeCursor();
+        showChoices();
+        return;
+      }
+
+      const { text, cls, pause } = SCRIPT[lineIdx++];
+      const el = document.createElement('div');
+      el.className = 'term-line' + (cls ? ' ' + cls : '');
+      termDiv.appendChild(el);
+      scrollBottom();
+
+      typeText(el, text, 0, () => setTimeout(nextLine, pause || 100));
+    }
+
+    nextLine();
+  }
+
+  function typeText(el, text, i, done) {
+    removeCursor();
+
+    if (i < text.length) {
+      el.textContent += text[i];
+      cursorEl = document.createElement('span');
+      cursorEl.className = 'cursor-inline';
+      el.appendChild(cursorEl);
+      scrollBottom();
+
+      setTimeout(() => {
+        if (cursorEl && cursorEl.parentNode === el) el.removeChild(cursorEl);
+        cursorEl = null;
+        typeText(el, text, i + 1, done);
+      }, TYPEWRITER_SPEED);
+    } else {
+      done();
+    }
+  }
+
+  function removeCursor() {
+    if (cursorEl) { cursorEl.remove(); cursorEl = null; }
+  }
+
+  function scrollBottom() {
+    body.scrollTop = body.scrollHeight;
+  }
+
+  let mauScale = 1;
+
+  function showChoices() {
+    choice.style.display = 'block';
+    scrollBottom();
+    const btnYes = document.getElementById('btn-yes1');
+    const btnNo = document.getElementById('btn-no');
+
+    btnYes.addEventListener('click', onChosen);
+
+    btnNo.addEventListener('click', () => {
+      mauScale += 0.35;
+      btnYes.style.transform = `scale(${mauScale})`;
+      btnYes.style.zIndex = '10';
+      scrollBottom();
+    });
+  }
+
+  function onChosen() {
+    tryPlayAudio();
+    choice.style.display = 'none';
+    showEnding();
+  }
+
+  function showEnding() {
+    ending.style.display = 'block';
+    ending.innerHTML = `
+      <div class="ending-text">
+        C:\\&gt; <span style="color:var(--green)">[ JAWABAN DITERIMA ]</span><br/>
+        C:\\&gt;<br/>
+        C:\\&gt; Yeay! Terima kasih, ${TARGET_NAME}! <span class="heart-pulse">&#9829;</span><br/>
+        C:\\&gt; Aku janji bakal terus bikin kamu bahagia.<br/>
+        C:\\&gt;<br/>
+        C:\\&gt; <span style="color:var(--pink)">You are my ${TARGET_NAME}.exe</span><br/>
+        C:\\&gt; <span style="color:var(--pink)">dan aku nggak mau uninstall.</span><br/>
+        C:\\&gt;<br/>
+        C:\\&gt; &gt; EOF - session saved. <span class="heart-pulse">&#9829;</span>
+      </div>
+    `;
+    scrollBottom();
+  }
+</script>
+
+</body>
+</html>
